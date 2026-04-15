@@ -1,0 +1,58 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  lint-and-test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+
+      - name: Install
+        run: |
+          python -m pip install --upgrade pip
+          pip install -e ".[dev]"
+
+      - name: Ruff
+        run: ruff check src app tests
+
+      - name: Pytest
+        env:
+          # Dummy creds so tests can import modules that read env vars.
+          GCP_PROJECT_ID: test-project
+          GOOGLE_API_KEY: dummy
+          LANGCHAIN_API_KEY: dummy
+          LANGCHAIN_TRACING_V2: "false"
+        run: pytest -m "not integration" --cov=src --cov-report=term-missing
+
+  eval:
+    # Gated: only runs when the LangSmith secret is available (not on forks).
+    needs: lint-and-test
+    if: github.event_name == 'push' && github.repository == 'bosmanrule/insights'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+      - run: pip install -e .
+      - name: Run eval
+        if: ${{ secrets.LANGCHAIN_API_KEY != '' }}
+        env:
+          GCP_PROJECT_ID: ${{ secrets.GCP_PROJECT_ID }}
+          GOOGLE_API_KEY: ${{ secrets.GOOGLE_API_KEY }}
+          GOOGLE_APPLICATION_CREDENTIALS: ${{ secrets.GOOGLE_APPLICATION_CREDENTIALS }}
+          LANGCHAIN_API_KEY: ${{ secrets.LANGCHAIN_API_KEY }}
+          LANGCHAIN_PROJECT: insights-ci
+          LANGCHAIN_TRACING_V2: "true"
+        run: python -m src.evals.run_eval --experiment "ci-${{ github.sha }}"

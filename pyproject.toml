@@ -1,0 +1,67 @@
+[project]
+name = "insights"
+version = "1.0.0"
+description = "Conversational BigQuery analytics over Demografy's KPI master view, powered by Gemini 2.5 + LangChain + Streamlit."
+readme = "README.md"
+requires-python = ">=3.11"
+authors = [{ name = "Demografy Insights Team" }]
+license = { text = "Proprietary" }
+
+dependencies = [
+    "streamlit>=1.37.0",
+    "langchain>=0.3.0",
+    "langchain-core>=0.3.0",
+    "langchain-community>=0.3.0",
+    "langchain-google-genai>=2.0.0",
+    "langchain-google-community[bigquery]>=2.0.0",
+    "google-cloud-bigquery>=3.25.0",
+    "google-auth>=2.34.0",
+    "sqlalchemy-bigquery>=1.11.0",
+    "langsmith>=0.1.130",
+    "pydantic>=2.8.0",
+    "pydantic-settings>=2.4.0",
+    "python-dotenv>=1.0.1",
+    "pandas>=2.2.0",
+    "plotly>=5.23.0",
+    "pyyaml>=6.0",
+    "tenacity>=9.0.0",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=8.3.0",
+    "pytest-cov>=5.0.0",
+    "pytest-mock>=3.14.0",
+    "ruff>=0.6.0",
+    "mypy>=1.11.0",
+    "types-PyYAML",
+    "ipykernel>=6.29.0",
+]
+
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+where = ["."]
+include = ["src*", "app*"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "N", "SIM"]
+ignore = ["E501"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-ra --strict-markers"
+markers = [
+    "integration: tests that require real BigQuery/Gemini credentials",
+]
+
+[tool.mypy]
+python_version = "3.11"
+ignore_missing_imports = true
+warn_unused_ignores = true

@@ -1,0 +1,86 @@
+# Few-shot examples mapping natural-language KPI questions to BigQuery SQL.
+# Loaded by src/agent/prompt.py and injected into the agent system prompt.
+#
+# Column mapping (kept in sync with docs/schema.md):
+#   kpi_1_val : monthly_revenue_usd
+#   kpi_2_val : active_customers
+#   kpi_3_val : churn_rate_pct
+#   kpi_4_val : nps_score
+#   kpi_5_val : avg_order_value_usd
+#   kpi_6_val : customer_lifetime_value_usd
+#   kpi_7_val : support_tickets_open
+#   kpi_8_val : marketing_spend_usd
+#   kpi_9_val : signup_count
+#   kpi_10_val: dau_count
+
+- question: "What was the total revenue last month?"
+  sql: |
+    SELECT SUM(kpi_1_val) AS total_revenue_usd
+    FROM `{master_view}`
+    WHERE DATE_TRUNC(report_date, MONTH) = DATE_TRUNC(DATE_SUB(CURRENT_DATE(), INTERVAL 1 MONTH), MONTH)
+
+- question: "How many active customers do we have right now?"
+  sql: |
+    SELECT kpi_2_val AS active_customers
+    FROM `{master_view}`
+    ORDER BY report_date DESC
+    LIMIT 1
+
+- question: "What's our churn rate over the last 3 months?"
+  sql: |
+    SELECT AVG(kpi_3_val) AS avg_churn_rate_pct
+    FROM `{master_view}`
+    WHERE report_date >= DATE_SUB(CURRENT_DATE(), INTERVAL 3 MONTH)
+
+- question: "Show the top 5 customers by lifetime value."
+  sql: |
+    SELECT customer_id, MAX(kpi_6_val) AS ltv_usd
+    FROM `{master_view}`
+    GROUP BY customer_id
+    ORDER BY ltv_usd DESC
+    LIMIT 5
+
+- question: "What is the NPS trend month-over-month this year?"
+  sql: |
+    SELECT
+      DATE_TRUNC(report_date, MONTH) AS month,
+      AVG(kpi_4_val)                 AS avg_nps
+    FROM `{master_view}`
+    WHERE EXTRACT(YEAR FROM report_date) = EXTRACT(YEAR FROM CURRENT_DATE())
+    GROUP BY month
+    ORDER BY month
+
+- question: "How much did we spend on marketing last quarter?"
+  sql: |
+    SELECT SUM(kpi_8_val) AS marketing_spend_usd
+    FROM `{master_view}`
+    WHERE DATE_TRUNC(report_date, QUARTER) = DATE_TRUNC(DATE_SUB(CURRENT_DATE(), INTERVAL 1 QUARTER), QUARTER)
+
+- question: "Average order value for our pro-tier customers this week?"
+  sql: |
+    SELECT AVG(kpi_5_val) AS avg_order_value_usd
+    FROM `{master_view}`
+    WHERE tier = 'pro'
+      AND report_date >= DATE_SUB(CURRENT_DATE(), INTERVAL 7 DAY)
+
+- question: "How many open support tickets do we have today?"
+  sql: |
+    SELECT SUM(kpi_7_val) AS open_tickets
+    FROM `{master_view}`
+    WHERE report_date = CURRENT_DATE()
+
+- question: "Compare signups and DAU for the last 30 days."
+  sql: |
+    SELECT
+      report_date,
+      kpi_9_val  AS signups,
+      kpi_10_val AS dau
+    FROM `{master_view}`
+    WHERE report_date >= DATE_SUB(CURRENT_DATE(), INTERVAL 30 DAY)
+    ORDER BY report_date
+
+- question: "What is the ratio of marketing spend to revenue this month?"
+  sql: |
+    SELECT SAFE_DIVIDE(SUM(kpi_8_val), SUM(kpi_1_val)) AS spend_to_revenue_ratio
+    FROM `{master_view}`
+    WHERE DATE_TRUNC(report_date, MONTH) = DATE_TRUNC(CURRENT_DATE(), MONTH)
